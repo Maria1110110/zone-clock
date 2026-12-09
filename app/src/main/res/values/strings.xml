@@ -1,0 +1,78 @@
+<resources>
+    <string name="app_name">ساعت جهانی</string>
+    <string name="widget_name">ساعت تایم‌زون زنده</string>
+    <string name="widget_description">نمایش زنده ساعت و تاریخ تایم‌زون انتخابی شما، کاملاً مستقل از ساعت گوشی</string>
+    <string name="widget_independent_badge">مستقل از گوشی</string>
+    <string name="widget_tap_to_change">تغییر تایم‌زون</string>
+
+    <string name="nav_clock">ساعت</string>
+    <string name="nav_zones">تایم‌زون‌ها</string>
+    <string name="nav_converter">تبدیل ساعت</string>
+
+    <string name="independent_badge">مستقل از تایم‌زون گوشی</string>
+    <string name="change_timezone">تغییر تایم‌زون</string>
+    <string name="pinned_zones_title">تایم‌زون‌های منتخب</string>
+    <string name="add_zone">افزودن</string>
+    <string name="add_widget_action">افزودن ویجت به صفحه اصلی</string>
+    <string name="widget_added_toast">درخواست افزودن ویجت ارسال شد</string>
+    <string name="widget_manual_hint">برای افزودن ویجت، انگشت خود را روی فضای خالی صفحه اصلی نگه دارید و «ساعت تایم‌زون زنده» را انتخاب کنید.</string>
+    <string name="settings_title">تنظیمات نمایش ساعت</string>
+    <string name="setting_24h_title">نمایش ۲۴ ساعته</string>
+    <string name="setting_24h_desc">نمایش ساعت به صورت ۲۴ ساعته به جای ۱۲ ساعته</string>
+    <string name="setting_seconds_title">نمایش ثانیه‌ها</string>
+    <string name="setting_seconds_desc">نمایش زنده ثانیه‌شمار در ساعت دیجیتال</string>
+    <string name="setting_analog_title">ساعت عقربه‌ای (آنالوگ)</string>
+    <string name="setting_analog_desc">نمایش صفحه عقربه‌ای در کنار ساعت دیجیتال</string>
+    <string name="setting_shamsi_title">تاریخ شمسی</string>
+    <string name="setting_shamsi_desc">نمایش تاریخ خورشیدی منطبق با تایم‌زون انتخابی</string>
+    <string name="setting_persian_digits_title">اعداد فارسی</string>
+    <string name="setting_persian_digits_desc">نمایش ارقام ساعت به صورت فارسی (۱۲:۳۰)</string>
+    <string name="close">بستن</string>
+
+    <string name="search_zones_placeholder">جستجوی شهر، کشور یا تایم‌زون (مثلاً استرالیا، سیدنی...)</string>
+    <string name="no_zones_found">تایم‌زونی با این عبارت پیدا نشد</string>
+    <string name="no_zones_hint">نام شهر یا کشور را به فارسی یا انگلیسی وارد کنید</string>
+    <string name="region_all">همه</string>
+    <string name="region_oceania">استرالیا و اقیانوسیه</string>
+    <string name="region_asia">آسیا و خاورمیانه</string>
+    <string name="region_europe">اروپا</string>
+    <string name="region_americas">آمریکا</string>
+    <string name="region_africa">آفریقا</string>
+
+    <string name="converter_title">مقایسه و تبدیل ساعت</string>
+    <string name="converter_subtitle">ساعت دلخواه را در تایم‌زون اصلی انتخاب کنید تا معادل آن را در شهرهای دیگر ببینید</string>
+    <string name="converter_live_badge">زمان زنده</string>
+    <string name="converter_preview_badge">حالت شبیه‌سازی</string>
+    <string name="converter_reset_live">بازگشت به زمان زنده</string>
+    <string name="converter_device_zone_label">تایم‌زون فعلی گوشی شما (جهت مقایسه)</string>
+
+    <string name="dst_active">ساعت تابستانی فعال</string>
+    <string name="dst_standard">زمان استاندارد</string>
+    <string name="device_diff_prefix">اختلاف با گوشی:</string>
+    <string name="same_as_device">هم‌زمان با گوشی</string>
+
+    <string name="cd_settings">تنظیمات نمایش</string>
+    <string name="cd_pin_zone">سنجاق کردن تایم‌زون</string>
+    <string name="cd_unpin_zone">حذف از منتخب‌ها</string>
+    <string name="cd_world_banner">نقشه افق جهانی</string>
+    <string name="cd_clear_search">پاک کردن جستجو</string>
+    <string name="cd_add_widget">افزودن ویجت به صفحه اصلی</string>
+    <string name="cd_pomodoro_tomato">تایمر مطالعه گوجه</string>
+    <string name="pomodoro_channel_name">پایان تایمر گوجه (مطالعه)</string>
+    <string name="pomodoro_channel_desc">اعلان پایان زمان مطالعه پومودورو</string>
+    <string name="pomodoro_finished_title">زمان مطالعه به پایان رسید!</string>
+    <string name="pomodoro_card_title">گوجه مطالعه (پومودورو)</string>
+    <string name="pomodoro_tap_to_start">برای شروع روی گوجه بزنید</string>
+    <string name="pomodoro_running_hint">در حال تمرکز... برای توقف روی گوجه بزنید</string>
+    <string name="pomodoro_total_study_label">مجموع مطالعه:</string>
+    <string name="pomodoro_duration_setting">مدت زمان گوجه (۱۵ تا ۴۵ دقیقه)</string>
+    <string name="pomodoro_test_sound">تست صدای موسیقی</string>
+    <string name="pomodoro_reset_total">صفر کردن مجموع</string>
+    <string name="pomodoro_customize">تنظیم زمان</string>
+    <string name="status_bar_clock_channel_name">ساعت ثابت نوار بالای گوشی</string>
+    <string name="status_bar_clock_channel_desc">نمایش زنده و ثابت ساعت تایم‌زون انتخابی در نوار وضعیت بالای گوشی</string>
+    <string name="status_bar_clock_title">ساعت ثابت در نوار بالای گوشی</string>
+    <string name="status_bar_clock_desc">نمایش همیشگی ساعت تایم‌زون انتخابی در نوار وضعیت بالای صفحه</string>
+    <string name="status_bar_clock_turn_off">خاموش کردن</string>
+    <string name="status_bar_clock_permission_needed">برای نمایش ساعت در نوار بالای گوشی، اجازه اعلان (Notification) را تایید کنید.</string>
+</resources>
