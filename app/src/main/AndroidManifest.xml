@@ -60,6 +60,7 @@
             android:exported="false">
             <intent-filter>
                 <action android:name="com.example.pomodoro.ACTION_POMODORO_FINISHED" />
+                <action android:name="com.example.pomodoro.ACTION_DAILY_WIDGET_RESET" />
             </intent-filter>
         </receiver>
     </application>

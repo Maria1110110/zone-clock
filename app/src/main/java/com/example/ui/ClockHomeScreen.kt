@@ -15,6 +15,7 @@ import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
+import androidx.compose.foundation.layout.defaultMinSize
 import androidx.compose.foundation.layout.fillMaxSize
 import androidx.compose.foundation.layout.fillMaxWidth
 import androidx.compose.foundation.layout.height
@@ -30,6 +31,7 @@ import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.filled.Add
 import androidx.compose.material.icons.filled.CheckCircle
 import androidx.compose.material.icons.filled.Close
+import androidx.compose.material.icons.filled.Language
 import androidx.compose.material.icons.filled.Public
 import androidx.compose.material.icons.filled.Settings
 import androidx.compose.material.icons.filled.Widgets
@@ -64,7 +66,6 @@ import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
 import androidx.compose.ui.res.painterResource
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.Density
@@ -72,6 +73,8 @@ import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
 import com.example.R
+import com.example.data.AppLanguage
+import com.example.data.AppStrings
 import com.example.data.DayPhase
 import com.example.data.formatDigits
 import com.example.ui.theme.DaylightContainer
@@ -92,6 +95,7 @@ import com.example.ui.theme.VazirmatnFontFamily
 @Composable
 fun ClockHomeScreen(
     uiState: ZoneClockUiState,
+    onToggleLanguage: (AppLanguage) -> Unit,
     onOpenZonesPicker: () -> Unit,
     onSelectFavoriteAsPrimary: (String) -> Unit,
     onRemoveFavorite: (String) -> Unit,
@@ -100,12 +104,16 @@ fun ClockHomeScreen(
     onTogglePomodoroTimer: () -> Unit,
     onPomodoroDurationChange: (Int) -> Unit,
     onTestPomodoroSound: () -> Unit,
-    onResetPomodoroTotal: () -> Unit,
+    onResetTodayPomodoro: () -> Unit,
+    onClearAllPomodoroHistory: () -> Unit,
     onToggleStatusBarClock: (Boolean) -> Unit,
     modifier: Modifier = Modifier
 ) {
     val primary = uiState.primarySnapshot
     val prefs = uiState.preferences
+    val strings = uiState.strings
+    val lang = prefs.language
+    val effectivePersianDigits = prefs.usePersianDigits && lang == AppLanguage.FA
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -118,7 +126,7 @@ fun ClockHomeScreen(
             contentPadding = PaddingValues(horizontal = 16.dp, vertical = 12.dp),
             verticalArrangement = Arrangement.spacedBy(14.dp)
         ) {
-            // Top App Header
+            // Top App Header with 1-tap Bilingual Switcher
             item(key = "header") {
                 Row(
                     modifier = Modifier.fillMaxWidth(),
@@ -127,21 +135,57 @@ fun ClockHomeScreen(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = stringResource(R.string.app_name),
+                            text = strings.appTitle,
                             style = MaterialTheme.typography.headlineSmall,
-                            color = MaterialTheme.colorScheme.onBackground
+                            color = MaterialTheme.colorScheme.onBackground,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                         Text(
-                            text = stringResource(R.string.independent_badge),
+                            text = strings.independentBadge,
                             style = MaterialTheme.typography.labelMedium,
-                            color = SolarGoldSoft
+                            color = SolarGoldSoft,
+                            maxLines = 1,
+                            overflow = TextOverflow.Ellipsis
                         )
                     }
 
                     Row(
-                        horizontalArrangement = Arrangement.spacedBy(6.dp),
+                        horizontalArrangement = Arrangement.spacedBy(4.dp),
                         verticalAlignment = Alignment.CenterVertically
                     ) {
+                        val nextLang = if (lang == AppLanguage.FA) AppLanguage.EN else AppLanguage.FA
+                        val toggleLabel = if (lang == AppLanguage.FA) "EN" else "فارسی"
+                        Surface(
+                            shape = RoundedCornerShape(12.dp),
+                            color = SolarGoldContainer.copy(alpha = 0.72f),
+                            border = BorderStroke(1.dp, SolarGold.copy(alpha = 0.45f)),
+                            modifier = Modifier
+                                .defaultMinSize(minWidth = 48.dp, minHeight = 40.dp)
+                                .clip(RoundedCornerShape(12.dp))
+                                .clickable { onToggleLanguage(nextLang) }
+                                .testTag("language_toggle_header_button")
+                        ) {
+                            Row(
+                                modifier = Modifier.padding(horizontal = 10.dp, vertical = 8.dp),
+                                verticalAlignment = Alignment.CenterVertically,
+                                horizontalArrangement = Arrangement.spacedBy(4.dp)
+                            ) {
+                                Icon(
+                                    imageVector = Icons.Filled.Language,
+                                    contentDescription = strings.settingLanguageTitle,
+                                    tint = SolarGold,
+                                    modifier = Modifier.size(15.dp)
+                                )
+                                Text(
+                                    text = toggleLabel,
+                                    style = MaterialTheme.typography.labelMedium,
+                                    color = SolarGoldSoft,
+                                    fontWeight = FontWeight.Bold
+                                )
+                            }
+                        }
+
                         IconButton(
                             onClick = onRequestAddWidget,
                             modifier = Modifier
@@ -150,7 +194,7 @@ fun ClockHomeScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Widgets,
-                                contentDescription = stringResource(R.string.cd_add_widget),
+                                contentDescription = strings.addWidgetAction,
                                 tint = SolarGold
                             )
                         }
@@ -162,7 +206,7 @@ fun ClockHomeScreen(
                         ) {
                             Icon(
                                 imageVector = Icons.Filled.Settings,
-                                contentDescription = stringResource(R.string.cd_settings),
+                                contentDescription = strings.settingsTitle,
                                 tint = MaterialTheme.colorScheme.onSurfaceVariant
                             )
                         }
@@ -182,11 +226,13 @@ fun ClockHomeScreen(
             item(key = "pomodoro_tomato") {
                 PomodoroTomatoCard(
                     pomodoro = uiState.pomodoro,
+                    strings = strings,
                     usePersianDigits = prefs.usePersianDigits,
                     onToggleTomatoTimer = onTogglePomodoroTimer,
                     onDurationChange = onPomodoroDurationChange,
                     onTestSound = onTestPomodoroSound,
-                    onResetTotalStudy = onResetPomodoroTotal
+                    onResetTodayStudy = onResetTodayPomodoro,
+                    onClearAllStudyHistory = onClearAllPomodoroHistory
                 )
             }
 
@@ -257,7 +303,7 @@ fun ClockHomeScreen(
 
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = stringResource(R.string.status_bar_clock_title),
+                                    text = strings.statusBarClockTitle,
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onBackground,
                                     maxLines = 1,
@@ -265,9 +311,9 @@ fun ClockHomeScreen(
                                 )
                                 Text(
                                     text = if (statusBarEnabled) {
-                                        "فعال در نوار بالا • ساعت ${primary.item.cityFa}"
+                                        strings.statusBarClockActiveSub(primary.item.cityName(lang))
                                     } else {
-                                        stringResource(R.string.status_bar_clock_desc)
+                                        strings.statusBarClockDesc
                                     },
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = if (statusBarEnabled) LunarIce else MaterialTheme.colorScheme.onSurfaceVariant,
@@ -332,12 +378,12 @@ fun ClockHomeScreen(
                             }
                             Column {
                                 Text(
-                                    text = stringResource(R.string.add_widget_action),
+                                    text = strings.addWidgetAction,
                                     style = MaterialTheme.typography.titleMedium,
                                     color = MaterialTheme.colorScheme.onBackground
                                 )
                                 Text(
-                                    text = "نمایش زنده ساعت ${primary.item.cityFa} روی صفحه اصلی گوشی",
+                                    text = strings.addWidgetSubtitle(primary.item.cityName(lang)),
                                     style = MaterialTheme.typography.bodyMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant,
                                     maxLines = 1,
@@ -348,7 +394,7 @@ fun ClockHomeScreen(
                         Spacer(modifier = Modifier.width(8.dp))
                         Icon(
                             imageVector = Icons.Filled.Add,
-                            contentDescription = stringResource(R.string.cd_add_widget),
+                            contentDescription = strings.addWidgetAction,
                             tint = SolarGold
                         )
                     }
@@ -369,7 +415,7 @@ fun ClockHomeScreen(
                         horizontalArrangement = Arrangement.spacedBy(8.dp)
                     ) {
                         Text(
-                            text = stringResource(R.string.pinned_zones_title),
+                            text = strings.pinnedZonesTitle,
                             style = MaterialTheme.typography.titleLarge,
                             color = MaterialTheme.colorScheme.onBackground
                         )
@@ -379,7 +425,7 @@ fun ClockHomeScreen(
                         ) {
                             Text(
                                 text = uiState.favoriteZones.size.toString()
-                                    .formatDigits(prefs.usePersianDigits),
+                                    .formatDigits(effectivePersianDigits),
                                 style = MaterialTheme.typography.labelMedium,
                                 color = SolarGold,
                                 modifier = Modifier.padding(horizontal = 9.dp, vertical = 3.dp)
@@ -399,7 +445,7 @@ fun ClockHomeScreen(
                         )
                         Spacer(modifier = Modifier.width(4.dp))
                         Text(
-                            text = stringResource(R.string.add_zone),
+                            text = strings.addZone,
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
@@ -427,12 +473,12 @@ fun ClockHomeScreen(
                                 modifier = Modifier.size(36.dp)
                             )
                             Text(
-                                text = "هنوز شهر منتخبی ذخیره نکرده‌اید",
+                                text = strings.emptyFavoritesTitle,
                                 style = MaterialTheme.typography.titleMedium,
                                 color = MaterialTheme.colorScheme.onSurface
                             )
                             Text(
-                                text = "شهرهای پرکاربرد خود را اضافه کنید تا ساعت آن‌ها را هم‌زمان در صفحه اصلی مقایسه کنید.",
+                                text = strings.emptyFavoritesDesc,
                                 style = MaterialTheme.typography.bodyMedium,
                                 color = MaterialTheme.colorScheme.onSurfaceVariant
                             )
@@ -442,7 +488,7 @@ fun ClockHomeScreen(
                             ) {
                                 Icon(Icons.Filled.Add, contentDescription = null)
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text("افزودن تایم‌زون")
+                                Text(strings.emptyFavoritesBtn)
                             }
                         }
                     }
@@ -454,9 +500,10 @@ fun ClockHomeScreen(
                 ) { fav ->
                     FavoriteCityComparisonCard(
                         favorite = fav,
-                        primaryCityNameFa = primary.item.cityFa,
+                        strings = strings,
+                        primaryCityName = primary.item.cityName(lang),
                         is24Hour = prefs.is24Hour,
-                        usePersianDigits = prefs.usePersianDigits,
+                        usePersianDigits = effectivePersianDigits,
                         onSelectAsPrimary = { onSelectFavoriteAsPrimary(fav.snapshot.item.zoneId) },
                         onRemove = { onRemoveFavorite(fav.snapshot.item.zoneId) }
                     )
@@ -477,6 +524,9 @@ private fun HeroClockCard(
 ) {
     val snapshot = uiState.primarySnapshot
     val prefs = uiState.preferences
+    val strings = uiState.strings
+    val lang = prefs.language
+    val effectivePersianDigits = prefs.usePersianDigits && lang == AppLanguage.FA
     val phaseAccent = dayPhaseColor(snapshot.dayPhase)
     val phaseBg = dayPhaseContainer(snapshot.dayPhase)
 
@@ -493,7 +543,7 @@ private fun HeroClockCard(
             // Subtle generated world horizon artwork blended softly into background
             Image(
                 painter = painterResource(id = R.drawable.img_world_horizon_1796835615048),
-                contentDescription = stringResource(R.string.cd_world_banner),
+                contentDescription = null,
                 contentScale = ContentScale.Crop,
                 modifier = Modifier
                     .matchParentSize()
@@ -548,7 +598,7 @@ private fun HeroClockCard(
                                         .background(DaylightEmerald)
                                 )
                                 Text(
-                                    text = "زنده",
+                                    text = strings.liveBadge,
                                     style = MaterialTheme.typography.labelSmall,
                                     color = DaylightEmerald,
                                     fontWeight = FontWeight.Bold
@@ -572,7 +622,7 @@ private fun HeroClockCard(
                                     modifier = Modifier.size(14.dp)
                                 )
                                 Text(
-                                    text = snapshot.dayPhase.labelFa,
+                                    text = snapshot.dayPhase.label(lang),
                                     style = MaterialTheme.typography.labelSmall,
                                     color = phaseAccent
                                 )
@@ -606,7 +656,7 @@ private fun HeroClockCard(
                 ) {
                     Column(modifier = Modifier.weight(1f)) {
                         Text(
-                            text = snapshot.item.displayTitleFa,
+                            text = snapshot.item.displayTitle(lang),
                             style = MaterialTheme.typography.headlineMedium,
                             color = MaterialTheme.colorScheme.onBackground,
                             maxLines = 1,
@@ -639,7 +689,7 @@ private fun HeroClockCard(
                         )
                         Spacer(modifier = Modifier.width(6.dp))
                         Text(
-                            text = stringResource(R.string.change_timezone),
+                            text = strings.changeTimezone,
                             style = MaterialTheme.typography.labelLarge
                         )
                     }
@@ -669,7 +719,7 @@ private fun HeroClockCard(
                 }
 
                 // Giant Crisp Digital Clock Readout (strictly LTR, resilient to Android 14 200% font scale)
-                val digitFont = if (prefs.usePersianDigits) VazirmatnFontFamily else JetBrainsMonoFontFamily
+                val digitFont = if (effectivePersianDigits) VazirmatnFontFamily else JetBrainsMonoFontFamily
                 val currentDensity = LocalDensity.current
                 val clampedClockDensity = Density(
                     density = currentDensity.density,
@@ -719,7 +769,7 @@ private fun HeroClockCard(
                                     modifier = Modifier.padding(bottom = 10.dp)
                                 ) {
                                     Text(
-                                        text = snapshot.amPmFa,
+                                        text = snapshot.amPmLabel,
                                         style = MaterialTheme.typography.labelLarge,
                                         color = phaseAccent,
                                         fontWeight = FontWeight.Bold,
@@ -734,8 +784,8 @@ private fun HeroClockCard(
 
                     Spacer(modifier = Modifier.height(6.dp))
 
-                    // Selected timezone's exact Shamsi & Gregorian dates
-                    if (prefs.showShamsiDate) {
+                    // Selected timezone's exact Shamsi (FA mode) & Gregorian dates
+                    if (prefs.showShamsiDate && lang == AppLanguage.FA) {
                         Text(
                             text = snapshot.shamsiDateFa,
                             style = MaterialTheme.typography.titleMedium,
@@ -743,9 +793,9 @@ private fun HeroClockCard(
                         )
                     }
                     Text(
-                        text = snapshot.gregorianDateFa,
-                        style = MaterialTheme.typography.bodyMedium,
-                        color = MaterialTheme.colorScheme.onSurfaceVariant
+                        text = snapshot.gregorianDateText,
+                        style = if (lang == AppLanguage.EN) MaterialTheme.typography.titleMedium else MaterialTheme.typography.bodyMedium,
+                        color = if (lang == AppLanguage.EN) SolarGoldSoft else MaterialTheme.colorScheme.onSurfaceVariant
                     )
                 }
 
@@ -774,10 +824,10 @@ private fun HeroClockCard(
                                 tint = LunarIce,
                                 modifier = Modifier.size(16.dp)
                             )
-                            val diffSummary = if (uiState.diffFromDeviceFa == "هم‌زمان") {
-                                stringResource(R.string.same_as_device)
+                            val diffSummary = if (uiState.isSameAsDeviceOffset) {
+                                strings.sameAsDevice
                             } else {
-                                "${stringResource(R.string.device_diff_prefix)} ${uiState.diffFromDeviceFa} (${uiState.relativeDayFromDeviceFa})"
+                                strings.deviceDiffSummary(uiState.diffFromDevice, uiState.relativeDayFromDevice)
                             }
                             Text(
                                 text = diffSummary,
@@ -790,9 +840,9 @@ private fun HeroClockCard(
                         Spacer(modifier = Modifier.width(8.dp))
                         Text(
                             text = if (snapshot.isDstActive) {
-                                stringResource(R.string.dst_active)
+                                strings.dstActive
                             } else {
-                                stringResource(R.string.dst_standard)
+                                strings.dstStandard
                             },
                             style = MaterialTheme.typography.labelSmall,
                             color = if (snapshot.isDstActive) SolarGold else MaterialTheme.colorScheme.onSurfaceVariant
@@ -807,13 +857,15 @@ private fun HeroClockCard(
 @Composable
 private fun FavoriteCityComparisonCard(
     favorite: FavoriteZoneState,
-    primaryCityNameFa: String,
+    strings: AppStrings,
+    primaryCityName: String,
     is24Hour: Boolean,
     usePersianDigits: Boolean,
     onSelectAsPrimary: () -> Unit,
     onRemove: () -> Unit
 ) {
     val snap = favorite.snapshot
+    val lang = strings.language
     val phaseAccent = dayPhaseColor(snap.dayPhase)
     val digitFont = if (usePersianDigits) VazirmatnFontFamily else JetBrainsMonoFontFamily
 
@@ -839,7 +891,7 @@ private fun FavoriteCityComparisonCard(
             verticalAlignment = Alignment.CenterVertically,
             horizontalArrangement = Arrangement.SpaceBetween
         ) {
-            // Right side (start in RTL): City info & comparison delta
+            // Start side: City info & comparison delta
             Row(
                 modifier = Modifier.weight(1f),
                 verticalAlignment = Alignment.CenterVertically,
@@ -854,7 +906,7 @@ private fun FavoriteCityComparisonCard(
                 ) {
                     Icon(
                         imageVector = dayPhaseIcon(snap.dayPhase),
-                        contentDescription = snap.dayPhase.labelFa,
+                        contentDescription = snap.dayPhase.label(lang),
                         tint = phaseAccent,
                         modifier = Modifier.size(21.dp)
                     )
@@ -866,7 +918,7 @@ private fun FavoriteCityComparisonCard(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = snap.item.displayTitleFa,
+                            text = snap.item.displayTitle(lang),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -876,7 +928,7 @@ private fun FavoriteCityComparisonCard(
                         if (favorite.isPrimary) {
                             Icon(
                                 imageVector = Icons.Filled.CheckCircle,
-                                contentDescription = "تایم‌زون اصلی",
+                                contentDescription = if (lang == AppLanguage.EN) "Primary timezone" else "تایم‌زون اصلی",
                                 tint = SolarGold,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -884,9 +936,9 @@ private fun FavoriteCityComparisonCard(
                     }
 
                     val comparisonLine = if (favorite.isPrimary) {
-                        "تایم‌زون اصلی فعال • ${snap.utcOffsetText}"
+                        strings.primaryActiveLabel(snap.utcOffsetText)
                     } else {
-                        "${favorite.relativeDayFa} • ${favorite.diffFromPrimaryFa} نسبت به $primaryCityNameFa"
+                        strings.comparedToPrimary(favorite.relativeDay, favorite.diffFromPrimary, primaryCityName)
                     }
                     Text(
                         text = comparisonLine,
@@ -898,7 +950,7 @@ private fun FavoriteCityComparisonCard(
                 }
             }
 
-            // Left side (end in RTL): Live time readout + remove button
+            // End side: Live time readout + remove button
             Row(
                 verticalAlignment = Alignment.CenterVertically,
                 horizontalArrangement = Arrangement.spacedBy(2.dp)
@@ -915,7 +967,7 @@ private fun FavoriteCityComparisonCard(
                             )
                             if (!is24Hour) {
                                 Text(
-                                    text = " ${snap.amPmFa}",
+                                    text = " ${snap.amPmLabel}",
                                     style = MaterialTheme.typography.labelSmall,
                                     color = phaseAccent,
                                     modifier = Modifier.padding(bottom = 3.dp)
@@ -939,7 +991,7 @@ private fun FavoriteCityComparisonCard(
                 ) {
                     Icon(
                         imageVector = Icons.Filled.Close,
-                        contentDescription = stringResource(R.string.cd_unpin_zone),
+                        contentDescription = if (lang == AppLanguage.EN) "Remove from favorites" else "حذف از منتخب‌ها",
                         tint = MaterialTheme.colorScheme.onSurfaceVariant.copy(alpha = 0.75f),
                         modifier = Modifier.size(18.dp)
                     )

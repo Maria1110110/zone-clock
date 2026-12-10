@@ -3,6 +3,6 @@
     <item
         android:width="66dp"
         android:height="66dp"
-        android:drawable="@drawable/img_app_icon_fg_1796835588229"
+        android:drawable="@drawable/ic_open_timezone_pomodoro_1796879862169"
         android:gravity="center" />
 </layer-list>

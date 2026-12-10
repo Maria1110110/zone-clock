@@ -43,18 +43,16 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.R
+import com.example.data.AppLanguage
 import com.example.data.WorldRegion
 import com.example.ui.theme.ElevatedCardSurface
 import com.example.ui.theme.HighCardSurface
 import com.example.ui.theme.JetBrainsMonoFontFamily
-import com.example.ui.theme.MidnightCanvas
 import com.example.ui.theme.SolarGold
 import com.example.ui.theme.SolarGoldContainer
 import com.example.ui.theme.SolarGoldSoft
@@ -70,6 +68,9 @@ fun TimeZoneExplorerScreen(
     modifier: Modifier = Modifier
 ) {
     val prefs = uiState.preferences
+    val strings = uiState.strings
+    val lang = prefs.language
+    val effectivePersianDigits = prefs.usePersianDigits && lang == AppLanguage.FA
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -88,23 +89,23 @@ fun TimeZoneExplorerScreen(
                 verticalArrangement = Arrangement.spacedBy(10.dp)
             ) {
                 Text(
-                    text = stringResource(R.string.nav_zones),
+                    text = strings.navZones,
                     style = MaterialTheme.typography.headlineSmall,
                     color = MaterialTheme.colorScheme.onBackground
                 )
                 Text(
-                    text = "هر تایم‌زونی را لمس کنید تا ساعت اصلی و ویجت به آن تغییر کند؛ با ستاره به منتخب‌ها اضافه کنید.",
+                    text = strings.explorerSubtitle,
                     style = MaterialTheme.typography.bodyMedium,
                     color = MaterialTheme.colorScheme.onSurfaceVariant
                 )
 
-                // Persian + English Search Input
+                // Bilingual Search Input
                 OutlinedTextField(
                     value = uiState.searchQuery,
                     onValueChange = onSearchQueryChange,
                     placeholder = {
                         Text(
-                            text = stringResource(R.string.search_zones_placeholder),
+                            text = strings.searchPlaceholder,
                             style = MaterialTheme.typography.bodyMedium,
                             maxLines = 1,
                             overflow = TextOverflow.Ellipsis
@@ -125,7 +126,7 @@ fun TimeZoneExplorerScreen(
                             ) {
                                 Icon(
                                     imageVector = Icons.Filled.Close,
-                                    contentDescription = stringResource(R.string.cd_clear_search)
+                                    contentDescription = if (lang == AppLanguage.EN) "Clear search" else "پاک کردن جستجو"
                                 )
                             }
                         }
@@ -158,7 +159,7 @@ fun TimeZoneExplorerScreen(
                         onClick = { onSelectRegion(region) },
                         label = {
                             Text(
-                                text = region.titleFa,
+                                text = region.title(lang),
                                 style = MaterialTheme.typography.labelLarge
                             )
                         },
@@ -199,12 +200,12 @@ fun TimeZoneExplorerScreen(
                             modifier = Modifier.size(44.dp)
                         )
                         Text(
-                            text = stringResource(R.string.no_zones_found),
+                            text = strings.noZonesFound,
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onBackground
                         )
                         Text(
-                            text = stringResource(R.string.no_zones_hint),
+                            text = strings.noZonesHint,
                             style = MaterialTheme.typography.bodyMedium,
                             color = MaterialTheme.colorScheme.onSurfaceVariant
                         )
@@ -222,8 +223,9 @@ fun TimeZoneExplorerScreen(
                     ) { row ->
                         ExplorerZoneRow(
                             row = row,
+                            language = lang,
                             is24Hour = prefs.is24Hour,
-                            usePersianDigits = prefs.usePersianDigits,
+                            usePersianDigits = effectivePersianDigits,
                             onSelectPrimary = { onSelectPrimaryZone(row.item.zoneId) },
                             onToggleFavorite = { onToggleFavoriteZone(row.item.zoneId) }
                         )
@@ -240,6 +242,7 @@ fun TimeZoneExplorerScreen(
 @Composable
 private fun ExplorerZoneRow(
     row: ExplorerZoneState,
+    language: AppLanguage,
     is24Hour: Boolean,
     usePersianDigits: Boolean,
     onSelectPrimary: () -> Unit,
@@ -284,7 +287,7 @@ private fun ExplorerZoneRow(
                 ) {
                     Icon(
                         imageVector = dayPhaseIcon(row.dayPhase),
-                        contentDescription = row.dayPhase.labelFa,
+                        contentDescription = row.dayPhase.label(language),
                         tint = phaseColor,
                         modifier = Modifier.size(19.dp)
                     )
@@ -296,7 +299,7 @@ private fun ExplorerZoneRow(
                         horizontalArrangement = Arrangement.spacedBy(6.dp)
                     ) {
                         Text(
-                            text = row.item.displayTitleFa,
+                            text = row.item.displayTitle(language),
                             style = MaterialTheme.typography.titleMedium,
                             color = MaterialTheme.colorScheme.onSurface,
                             maxLines = 1,
@@ -306,7 +309,7 @@ private fun ExplorerZoneRow(
                         if (row.isPrimary) {
                             Icon(
                                 imageVector = Icons.Filled.CheckCircle,
-                                contentDescription = "انتخاب شده",
+                                contentDescription = if (language == AppLanguage.EN) "Selected" else "انتخاب شده",
                                 tint = SolarGold,
                                 modifier = Modifier.size(16.dp)
                             )
@@ -341,7 +344,7 @@ private fun ExplorerZoneRow(
                         )
                         if (!is24Hour) {
                             Text(
-                                text = " ${row.amPmFa}",
+                                text = " ${row.amPmLabel}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = phaseColor,
                                 modifier = Modifier.padding(bottom = 2.dp)
@@ -359,9 +362,9 @@ private fun ExplorerZoneRow(
                     Icon(
                         imageVector = if (row.isFavorite) Icons.Filled.Star else Icons.Outlined.StarOutline,
                         contentDescription = if (row.isFavorite) {
-                            stringResource(R.string.cd_unpin_zone)
+                            if (language == AppLanguage.EN) "Remove from favorites" else "حذف از منتخب‌ها"
                         } else {
-                            stringResource(R.string.cd_pin_zone)
+                            if (language == AppLanguage.EN) "Add to favorites" else "افزودن به منتخب‌ها"
                         },
                         tint = if (row.isFavorite) SolarGold else MaterialTheme.colorScheme.onSurfaceVariant
                     )

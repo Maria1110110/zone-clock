@@ -13,10 +13,11 @@ import android.view.View
 import android.widget.RemoteViews
 import com.example.MainActivity
 import com.example.R
+import com.example.data.AppLanguage
+import com.example.data.AppStringsProvider
 import com.example.data.ClockPreferencesRepository
 import com.example.data.TimeZoneCatalog
 import com.example.data.TimeZoneEngine
-import com.example.data.formatDigits
 import com.example.pomodoro.PomodoroController
 import com.example.pomodoro.PomodoroRepository
 
@@ -87,6 +88,7 @@ class ZoneClockWidgetProvider : AppWidgetProvider() {
             appWidgetId: Int
         ) {
             val config = ClockPreferencesRepository.readWidgetSnapshot(context)
+            val strings = AppStringsProvider.forLanguage(config.language)
             val pomodoro = PomodoroRepository.readState(context)
             val now = System.currentTimeMillis()
             val zoneItem = TimeZoneCatalog.findById(config.zoneId)
@@ -94,13 +96,37 @@ class ZoneClockWidgetProvider : AppWidgetProvider() {
                 zoneId = config.zoneId,
                 epochMillis = now,
                 is24Hour = config.is24Hour,
-                usePersianDigits = config.usePersianDigits
+                usePersianDigits = config.usePersianDigits,
+                language = config.language
             )
 
-            val views = RemoteViews(context.packageName, R.layout.widget_zone_clock)
+            val options = appWidgetManager.getAppWidgetOptions(appWidgetId)
+            val minHeightDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_HEIGHT, 56)
+            val minWidthDp = options.getInt(AppWidgetManager.OPTION_APPWIDGET_MIN_WIDTH, 240)
+            val useTallLayout = minHeightDp >= 105
+            val layoutId = if (useTallLayout) {
+                R.layout.widget_zone_clock_tall
+            } else {
+                R.layout.widget_zone_clock
+            }
+
+            val views = RemoteViews(context.packageName, layoutId)
+
+            if (!useTallLayout) {
+                val clockSp = when {
+                    minWidthDp < 200 -> 22f
+                    minWidthDp < 270 -> 26f
+                    else -> 30f
+                }
+                views.setTextViewTextSize(
+                    R.id.widget_time_clock,
+                    android.util.TypedValue.COMPLEX_UNIT_SP,
+                    clockSp
+                )
+            }
 
             // City title and UTC offset badge
-            views.setTextViewText(R.id.widget_city_name, zoneItem.displayTitleFa)
+            views.setTextViewText(R.id.widget_city_name, zoneItem.displayTitle(config.language))
             views.setTextViewText(R.id.widget_utc_offset, snapshot.utcOffsetText)
 
             // Lock both TextClock views strictly to the user's selected IANA timezone
@@ -113,19 +139,27 @@ class ZoneClockWidgetProvider : AppWidgetProvider() {
             views.setCharSequence(R.id.widget_date_clock, "setFormat12Hour", "EEE, d MMM")
             views.setCharSequence(R.id.widget_date_clock, "setFormat24Hour", "EEE, d MMM")
 
-            val bottomSubtitle = if (config.showShamsiDate) {
+            val bottomSubtitle = if (config.language == AppLanguage.FA && config.showShamsiDate) {
                 snapshot.shamsiDateFa
             } else {
-                context.getString(R.string.widget_independent_badge)
+                strings.widgetIndependentBadge
             }
             views.setTextViewText(R.id.widget_shamsi_or_badge, bottomSubtitle)
 
-            // Tomato Pomodoro study panel
-            val totalStudyFa = PomodoroRepository.formatStudyDurationFa(
-                totalMinutes = pomodoro.totalStudyMinutes,
+            // Tomato Pomodoro study panel: displays today's 24-hour cumulative study sum (resets at 00:00)
+            val studyStats = PomodoroRepository.computeStudyStats(
+                sessions = pomodoro.sessions,
+                zoneId = config.zoneId,
+                nowEpochMillis = now,
+                language = config.language
+            )
+            val todayStudyText = PomodoroRepository.formatStudyDuration(
+                totalMinutes = studyStats.todayMinutes,
+                language = config.language,
                 usePersianDigits = true
             )
-            views.setTextViewText(R.id.widget_pomodoro_total, totalStudyFa)
+            views.setTextViewText(R.id.widget_pomodoro_total, strings.widgetTodayPrefix(todayStudyText))
+            PomodoroController.scheduleNextMidnightWidgetRefresh(context)
 
             val remainingMs = pomodoro.remainingMillis(now)
             if (pomodoro.isRunning && remainingMs > 0L) {
@@ -148,8 +182,7 @@ class ZoneClockWidgetProvider : AppWidgetProvider() {
                 views.setViewVisibility(R.id.widget_pomodoro_countdown, View.GONE)
                 views.setViewVisibility(R.id.widget_pomodoro_idle_label, View.VISIBLE)
                 views.setChronometer(R.id.widget_pomodoro_countdown, SystemClock.elapsedRealtime(), "%s", false)
-                val durationLabel = "شروع ${pomodoro.durationMinutes} دق".formatDigits(true)
-                views.setTextViewText(R.id.widget_pomodoro_idle_label, durationLabel)
+                views.setTextViewText(R.id.widget_pomodoro_idle_label, strings.pomodoroStart)
             }
 
             // Tapping the clock area opens the main app

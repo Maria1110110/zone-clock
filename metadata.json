@@ -1,1 +1,6 @@
-{"description":"Accurate time and date display based on the selected time zone, fully independent of the phone's clock and time zone","majorCapabilities":["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"],"name":"World Clock","requestFramePermissions":[]}
+{
+  "name": "Open Timezone",
+  "description": "Independent world timezone clock, live home screen widget, status bar clock, and Pomodoro study timer (Persian & English)",
+  "requestFramePermissions": [],
+  "majorCapabilities": ["MAJOR_CAPABILITY_SERVER_SIDE_GEMINI_API"]
+}

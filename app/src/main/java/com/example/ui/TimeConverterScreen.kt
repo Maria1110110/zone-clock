@@ -37,13 +37,12 @@ import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.text.style.TextOverflow
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.compose.ui.unit.sp
-import com.example.R
+import com.example.data.AppLanguage
 import com.example.data.ZoneClockSnapshot
 import com.example.ui.theme.DaylightContainer
 import com.example.ui.theme.DaylightEmerald
@@ -66,10 +65,13 @@ fun TimeConverterScreen(
     modifier: Modifier = Modifier
 ) {
     val prefs = uiState.preferences
+    val strings = uiState.strings
+    val lang = prefs.language
     val primary = uiState.converterPrimarySnapshot
     val isLive = uiState.converterMinuteOfDay == null
     val currentSliderMinute = uiState.converterMinuteOfDay ?: (primary.hour24 * 60 + primary.minute)
-    val digitFont = if (prefs.usePersianDigits) VazirmatnFontFamily else JetBrainsMonoFontFamily
+    val effectivePersianDigits = prefs.usePersianDigits && lang == AppLanguage.FA
+    val digitFont = if (effectivePersianDigits) VazirmatnFontFamily else JetBrainsMonoFontFamily
 
     Box(
         modifier = modifier.fillMaxSize(),
@@ -85,12 +87,12 @@ fun TimeConverterScreen(
             item(key = "converter_header") {
                 Column(verticalArrangement = Arrangement.spacedBy(4.dp)) {
                     Text(
-                        text = stringResource(R.string.converter_title),
+                        text = strings.converterTitle,
                         style = MaterialTheme.typography.headlineSmall,
                         color = MaterialTheme.colorScheme.onBackground
                     )
                     Text(
-                        text = stringResource(R.string.converter_subtitle),
+                        text = strings.converterSubtitle,
                         style = MaterialTheme.typography.bodyMedium,
                         color = MaterialTheme.colorScheme.onSurfaceVariant
                     )
@@ -118,14 +120,18 @@ fun TimeConverterScreen(
                         ) {
                             Column(modifier = Modifier.weight(1f)) {
                                 Text(
-                                    text = primary.item.displayTitleFa,
+                                    text = primary.item.displayTitle(lang),
                                     style = MaterialTheme.typography.titleLarge,
                                     color = MaterialTheme.colorScheme.onBackground,
                                     maxLines = 1,
                                     overflow = TextOverflow.Ellipsis
                                 )
                                 Text(
-                                    text = if (prefs.showShamsiDate) primary.shamsiDateFa else primary.gregorianDateFa,
+                                    text = if (prefs.showShamsiDate && lang == AppLanguage.FA) {
+                                        primary.shamsiDateFa
+                                    } else {
+                                        primary.gregorianDateText
+                                    },
                                     style = MaterialTheme.typography.labelMedium,
                                     color = MaterialTheme.colorScheme.onSurfaceVariant
                                 )
@@ -137,9 +143,9 @@ fun TimeConverterScreen(
                             ) {
                                 Text(
                                     text = if (isLive) {
-                                        stringResource(R.string.converter_live_badge)
+                                        strings.converterLiveBadge
                                     } else {
-                                        stringResource(R.string.converter_preview_badge)
+                                        strings.converterPreviewBadge
                                     },
                                     style = MaterialTheme.typography.labelSmall,
                                     color = if (isLive) DaylightEmerald else SolarGoldSoft,
@@ -164,7 +170,7 @@ fun TimeConverterScreen(
                                 )
                                 if (!prefs.is24Hour) {
                                     Text(
-                                        text = " ${primary.amPmFa}",
+                                        text = " ${primary.amPmLabel}",
                                         style = MaterialTheme.typography.titleMedium,
                                         color = SolarGoldSoft,
                                         modifier = Modifier.padding(bottom = 6.dp)
@@ -175,7 +181,6 @@ fun TimeConverterScreen(
                             Slider(
                                 value = currentSliderMinute.toFloat(),
                                 onValueChange = { raw ->
-                                    // Snap to crisp 15-minute intervals when dragging
                                     val snapped = ((raw / 15f).roundToInt() * 15).coerceIn(0, 1425)
                                     onMinuteChange(snapped)
                                 },
@@ -215,7 +220,7 @@ fun TimeConverterScreen(
                                     modifier = Modifier.size(18.dp)
                                 )
                                 Spacer(modifier = Modifier.width(6.dp))
-                                Text(text = stringResource(R.string.converter_reset_live))
+                                Text(text = strings.converterResetLive)
                             }
                         }
                     }
@@ -225,12 +230,12 @@ fun TimeConverterScreen(
             // Device's own timezone reference card (strictly for comparison)
             item(key = "converter_device_card") {
                 ConverterComparisonCard(
-                    title = uiState.converterDeviceSnapshot.item.displayTitleFa,
-                    subtitle = "${stringResource(R.string.converter_device_zone_label)} • ${uiState.converterDeviceRelativeDayFa}",
+                    title = uiState.converterDeviceSnapshot.item.displayTitle(lang),
+                    subtitle = "${strings.converterDeviceZoneLabel} • ${uiState.converterDeviceRelativeDay}",
                     snapshot = uiState.converterDeviceSnapshot,
-                    diffLabel = uiState.converterDeviceDiffFa,
+                    diffLabel = uiState.converterDeviceDiff,
                     is24Hour = prefs.is24Hour,
-                    usePersianDigits = prefs.usePersianDigits,
+                    usePersianDigits = effectivePersianDigits,
                     isDeviceZone = true
                 )
             }
@@ -241,12 +246,12 @@ fun TimeConverterScreen(
                 key = { it.snapshot.item.zoneId }
             ) { fav ->
                 ConverterComparisonCard(
-                    title = fav.snapshot.item.displayTitleFa,
-                    subtitle = "${fav.relativeDayFa} • ${fav.snapshot.item.zoneId}",
+                    title = fav.snapshot.item.displayTitle(lang),
+                    subtitle = "${fav.relativeDay} • ${fav.snapshot.item.zoneId}",
                     snapshot = fav.snapshot,
-                    diffLabel = fav.diffFromPrimaryFa,
+                    diffLabel = fav.diffFromPrimary,
                     is24Hour = prefs.is24Hour,
-                    usePersianDigits = prefs.usePersianDigits,
+                    usePersianDigits = effectivePersianDigits,
                     isDeviceZone = false
                 )
             }
@@ -344,7 +349,7 @@ private fun ConverterComparisonCard(
                         )
                         if (!is24Hour) {
                             Text(
-                                text = " ${snapshot.amPmFa}",
+                                text = " ${snapshot.amPmLabel}",
                                 style = MaterialTheme.typography.labelSmall,
                                 color = phaseColor,
                                 modifier = Modifier.padding(bottom = 3.dp)

@@ -14,10 +14,13 @@ import androidx.core.app.NotificationManagerCompat
 import androidx.core.content.ContextCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.data.AppStringsProvider
+import com.example.data.ClockPreferencesRepository
 import com.example.widget.ZoneClockWidgetProvider
 
 object PomodoroController {
     private const val ALARM_REQUEST_CODE = 7102
+    private const val MIDNIGHT_RESET_REQUEST_CODE = 7109
     private const val NOTIFICATION_CHANNEL_ID = "pomodoro_completion_channel"
     private const val NOTIFICATION_ID = 7105
 
@@ -34,6 +37,7 @@ object PomodoroController {
         val appContext = context.applicationContext
         val started = PomodoroRepository.startSession(appContext)
         scheduleAlarm(appContext, started.endEpochMillis)
+        scheduleNextMidnightWidgetRefresh(appContext)
         ZoneClockWidgetProvider.updateAllWidgets(appContext)
     }
 
@@ -50,15 +54,22 @@ object PomodoroController {
         ZoneClockWidgetProvider.updateAllWidgets(appContext)
     }
 
-    fun resetTotalStudyMinutes(context: Context) {
+    fun resetTodayStudy(context: Context) {
         val appContext = context.applicationContext
-        PomodoroRepository.resetTotalStudyMinutes(appContext)
+        val zoneId = ClockPreferencesRepository.readWidgetSnapshot(appContext).zoneId
+        PomodoroRepository.resetTodayStudy(appContext, zoneId)
+        ZoneClockWidgetProvider.updateAllWidgets(appContext)
+    }
+
+    fun clearAllStudyHistory(context: Context) {
+        val appContext = context.applicationContext
+        PomodoroRepository.clearAllStudyHistory(appContext)
         ZoneClockWidgetProvider.updateAllWidgets(appContext)
     }
 
     /**
-     * Checks if the active timer has finished; if so, atomically records the completed study minutes,
-     * refreshes widgets, posts a completion notification, and plays the musical completion melody.
+     * Checks if the active timer has finished; if so, atomically records the completed session,
+     * refreshes widgets, schedules midnight reset, posts notification, and plays the musical chime.
      */
     fun handleCompletionIfDue(
         context: Context,
@@ -72,11 +83,33 @@ object PomodoroController {
         }
 
         cancelAlarm(appContext)
+        scheduleNextMidnightWidgetRefresh(appContext)
         ZoneClockWidgetProvider.updateAllWidgets(appContext)
-        val totalMinutes = PomodoroRepository.readState(appContext).totalStudyMinutes
-        postCompletionNotification(appContext, completedMinutes, totalMinutes)
+
+        val zoneId = ClockPreferencesRepository.readWidgetSnapshot(appContext).zoneId
+        val stats = PomodoroRepository.computeStudyStats(
+            sessions = PomodoroRepository.readState(appContext).sessions,
+            zoneId = zoneId
+        )
+        postCompletionNotification(appContext, completedMinutes, stats.todayMinutes)
         PomodoroSoundPlayer.playCompletionMelody(appContext, onSoundFinished)
         return true
+    }
+
+    /**
+     * Schedules a silent wake-up at 00:00:05 in the user's selected timezone so the Home Screen
+     * Widget automatically resets today's 24-hour Pomodoro counter to 0 minutes every new day.
+     */
+    fun scheduleNextMidnightWidgetRefresh(context: Context) {
+        val appContext = context.applicationContext
+        val alarmManager = appContext.getSystemService(Context.ALARM_SERVICE) as? AlarmManager ?: return
+        val zoneId = ClockPreferencesRepository.readWidgetSnapshot(appContext).zoneId
+        val triggerAt = PomodoroRepository.nextMidnightMillis(zoneId)
+        val pendingIntent = buildMidnightResetPendingIntent(appContext)
+        try {
+            alarmManager.setAndAllowWhileIdle(AlarmManager.RTC, triggerAt, pendingIntent)
+        } catch (_: SecurityException) {
+        }
     }
 
     private fun scheduleAlarm(context: Context, triggerAtMillis: Long) {
@@ -124,10 +157,22 @@ object PomodoroController {
         )
     }
 
+    private fun buildMidnightResetPendingIntent(context: Context): PendingIntent {
+        val intent = Intent(context, PomodoroAlarmReceiver::class.java).apply {
+            action = PomodoroAlarmReceiver.ACTION_DAILY_WIDGET_RESET
+        }
+        return PendingIntent.getBroadcast(
+            context,
+            MIDNIGHT_RESET_REQUEST_CODE,
+            intent,
+            PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
+        )
+    }
+
     private fun postCompletionNotification(
         context: Context,
         completedMinutes: Int,
-        totalStudyMinutes: Int
+        todayStudyMinutes: Int
     ) {
         if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.TIRAMISU) {
             val granted = ContextCompat.checkSelfPermission(
@@ -161,13 +206,23 @@ object PomodoroController {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val sessionText = PomodoroRepository.formatStudyDurationFa(completedMinutes, usePersianDigits = true)
-        val totalText = PomodoroRepository.formatStudyDurationFa(totalStudyMinutes, usePersianDigits = true)
+        val config = ClockPreferencesRepository.readWidgetSnapshot(context)
+        val strings = AppStringsProvider.forLanguage(config.language)
+        val sessionText = PomodoroRepository.formatStudyDuration(
+            completedMinutes,
+            language = config.language,
+            usePersianDigits = true
+        )
+        val todayText = PomodoroRepository.formatStudyDuration(
+            todayStudyMinutes,
+            language = config.language,
+            usePersianDigits = true
+        )
 
         val notification = NotificationCompat.Builder(context, NOTIFICATION_CHANNEL_ID)
             .setSmallIcon(R.drawable.ic_tomato)
-            .setContentTitle(context.getString(R.string.pomodoro_finished_title))
-            .setContentText("جلسه $sessionText به پایان رسید • مجموع مطالعه: $totalText")
+            .setContentTitle(strings.pomodoroFinishedTitle)
+            .setContentText(strings.pomodoroFinishedNotification(sessionText, todayText))
             .setPriority(NotificationCompat.PRIORITY_HIGH)
             .setAutoCancel(true)
             .setContentIntent(contentPendingIntent)

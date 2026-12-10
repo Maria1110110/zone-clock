@@ -3,6 +3,9 @@ package com.example.ui
 import android.app.Application
 import androidx.lifecycle.AndroidViewModel
 import androidx.lifecycle.viewModelScope
+import com.example.data.AppLanguage
+import com.example.data.AppStrings
+import com.example.data.AppStringsProvider
 import com.example.data.ClockPreferences
 import com.example.data.ClockPreferencesRepository
 import com.example.data.TimeZoneCatalog
@@ -38,14 +41,14 @@ enum class ClockTab {
 data class FavoriteZoneState(
     val snapshot: ZoneClockSnapshot,
     val isPrimary: Boolean,
-    val diffFromPrimaryFa: String,
-    val relativeDayFa: String
+    val diffFromPrimary: String,
+    val relativeDay: String
 )
 
 data class ExplorerZoneState(
     val item: TimeZoneItem,
     val timeText: String,
-    val amPmFa: String,
+    val amPmLabel: String,
     val utcOffsetText: String,
     val isPrimary: Boolean,
     val isFavorite: Boolean,
@@ -55,20 +58,24 @@ data class ExplorerZoneState(
 data class ZoneClockUiState(
     val activeTab: ClockTab = ClockTab.CLOCK,
     val preferences: ClockPreferences = ClockPreferences(),
+    val strings: AppStrings = AppStringsProvider.forLanguage(AppLanguage.FA),
     val primarySnapshot: ZoneClockSnapshot = TimeZoneEngine.snapshotForZone(
         ClockPreferences.DEFAULT_PRIMARY_ZONE,
         System.currentTimeMillis(),
         is24Hour = true,
-        usePersianDigits = false
+        usePersianDigits = false,
+        language = AppLanguage.FA
     ),
     val deviceSnapshot: ZoneClockSnapshot = TimeZoneEngine.snapshotForZone(
         TimeZone.getDefault().id,
         System.currentTimeMillis(),
         is24Hour = true,
-        usePersianDigits = false
+        usePersianDigits = false,
+        language = AppLanguage.FA
     ),
-    val diffFromDeviceFa: String = "",
-    val relativeDayFromDeviceFa: String = "امروز",
+    val diffFromDevice: String = "",
+    val isSameAsDeviceOffset: Boolean = false,
+    val relativeDayFromDevice: String = "امروز",
     val favoriteZones: List<FavoriteZoneState> = emptyList(),
     val searchQuery: String = "",
     val selectedRegion: WorldRegion = WorldRegion.ALL,
@@ -78,8 +85,8 @@ data class ZoneClockUiState(
     val converterPrimarySnapshot: ZoneClockSnapshot = primarySnapshot,
     val converterFavoriteZones: List<FavoriteZoneState> = emptyList(),
     val converterDeviceSnapshot: ZoneClockSnapshot = deviceSnapshot,
-    val converterDeviceDiffFa: String = "",
-    val converterDeviceRelativeDayFa: String = "امروز",
+    val converterDeviceDiff: String = "",
+    val converterDeviceRelativeDay: String = "امروز",
     val pomodoro: PomodoroUiState = PomodoroUiState()
 )
 
@@ -105,9 +112,20 @@ class ZoneClockViewModel(application: Application) : AndroidViewModel(applicatio
         while (true) {
             val now = System.currentTimeMillis()
             if (PomodoroController.handleCompletionIfDue(appContext)) {
-                val total = PomodoroRepository.readState(appContext).totalStudyMinutes
-                val totalText = PomodoroRepository.formatStudyDurationFa(total, usePersianDigits = true)
-                _pomodoroEvents.tryEmit("زمان گوجه به پایان رسید! مجموع مطالعه: $totalText")
+                val config = ClockPreferencesRepository.readWidgetSnapshot(appContext)
+                val stats = PomodoroRepository.computeStudyStats(
+                    sessions = PomodoroRepository.readState(appContext).sessions,
+                    zoneId = config.zoneId,
+                    nowEpochMillis = now,
+                    language = config.language
+                )
+                val todayText = PomodoroRepository.formatStudyDuration(
+                    totalMinutes = stats.todayMinutes,
+                    language = config.language,
+                    usePersianDigits = config.language == AppLanguage.FA
+                )
+                val strings = AppStringsProvider.forLanguage(config.language)
+                _pomodoroEvents.tryEmit(strings.pomodoroFinishedBanner(todayText))
             }
             emit(now)
             delay(250L)
@@ -138,11 +156,15 @@ class ZoneClockViewModel(application: Application) : AndroidViewModel(applicatio
         controlStateFlow,
         PomodoroRepository.observeState(appContext)
     ) { prefs, nowMillis, controls, pomodoroRaw ->
+        val lang = prefs.language
+        val strings = AppStringsProvider.forLanguage(lang)
+
         val primarySnapshot = TimeZoneEngine.snapshotForZone(
             zoneId = prefs.selectedZoneId,
             epochMillis = nowMillis,
             is24Hour = prefs.is24Hour,
-            usePersianDigits = prefs.usePersianDigits
+            usePersianDigits = prefs.usePersianDigits,
+            language = lang
         )
 
         val deviceZoneId = TimeZone.getDefault().id
@@ -150,18 +172,26 @@ class ZoneClockViewModel(application: Application) : AndroidViewModel(applicatio
             zoneId = deviceZoneId,
             epochMillis = nowMillis,
             is24Hour = prefs.is24Hour,
-            usePersianDigits = prefs.usePersianDigits
+            usePersianDigits = prefs.usePersianDigits,
+            language = lang
         )
 
-        val diffFromDeviceFa = TimeZoneEngine.formatDifferenceFa(
+        val isSameAsDeviceOffset = TimeZoneEngine.isSameOffset(
+            targetZoneId = prefs.selectedZoneId,
+            referenceZoneId = deviceZoneId,
+            epochMillis = nowMillis
+        )
+        val diffFromDevice = TimeZoneEngine.formatDifference(
             targetZoneId = prefs.selectedZoneId,
             referenceZoneId = deviceZoneId,
             epochMillis = nowMillis,
-            usePersianDigits = prefs.usePersianDigits
+            usePersianDigits = prefs.usePersianDigits,
+            language = lang
         )
-        val relativeDayFromDeviceFa = TimeZoneEngine.relativeDayLabelFa(
+        val relativeDayFromDevice = TimeZoneEngine.relativeDayLabel(
             target = primarySnapshot,
-            reference = deviceSnapshot
+            reference = deviceSnapshot,
+            language = lang
         )
 
         val favoriteCards = prefs.favoriteZoneIds.map { favId ->
@@ -169,20 +199,23 @@ class ZoneClockViewModel(application: Application) : AndroidViewModel(applicatio
                 zoneId = favId,
                 epochMillis = nowMillis,
                 is24Hour = prefs.is24Hour,
-                usePersianDigits = prefs.usePersianDigits
+                usePersianDigits = prefs.usePersianDigits,
+                language = lang
             )
             FavoriteZoneState(
                 snapshot = snap,
                 isPrimary = favId == prefs.selectedZoneId,
-                diffFromPrimaryFa = TimeZoneEngine.formatDifferenceFa(
+                diffFromPrimary = TimeZoneEngine.formatDifference(
                     targetZoneId = favId,
                     referenceZoneId = prefs.selectedZoneId,
                     epochMillis = nowMillis,
-                    usePersianDigits = prefs.usePersianDigits
+                    usePersianDigits = prefs.usePersianDigits,
+                    language = lang
                 ),
-                relativeDayFa = TimeZoneEngine.relativeDayLabelFa(
+                relativeDay = TimeZoneEngine.relativeDayLabel(
                     target = snap,
-                    reference = primarySnapshot
+                    reference = primarySnapshot,
+                    language = lang
                 )
             )
         }
@@ -195,12 +228,13 @@ class ZoneClockViewModel(application: Application) : AndroidViewModel(applicatio
                         zoneId = item.zoneId,
                         epochMillis = nowMillis,
                         is24Hour = prefs.is24Hour,
-                        usePersianDigits = prefs.usePersianDigits
+                        usePersianDigits = prefs.usePersianDigits,
+                        language = lang
                     )
                     ExplorerZoneState(
                         item = item,
                         timeText = snap.timeText,
-                        amPmFa = snap.amPmFa,
+                        amPmLabel = snap.amPmLabel,
                         utcOffsetText = snap.utcOffsetText,
                         isPrimary = item.zoneId == prefs.selectedZoneId,
                         isFavorite = item.zoneId in favoriteSet,
@@ -220,13 +254,15 @@ class ZoneClockViewModel(application: Application) : AndroidViewModel(applicatio
             zoneId = prefs.selectedZoneId,
             epochMillis = converterEpoch,
             is24Hour = prefs.is24Hour,
-            usePersianDigits = prefs.usePersianDigits
+            usePersianDigits = prefs.usePersianDigits,
+            language = lang
         )
         val converterDevice = TimeZoneEngine.snapshotForZone(
             zoneId = deviceZoneId,
             epochMillis = converterEpoch,
             is24Hour = prefs.is24Hour,
-            usePersianDigits = prefs.usePersianDigits
+            usePersianDigits = prefs.usePersianDigits,
+            language = lang
         )
         val converterFavorites = prefs.favoriteZoneIds
             .filter { it != prefs.selectedZoneId }
@@ -235,37 +271,44 @@ class ZoneClockViewModel(application: Application) : AndroidViewModel(applicatio
                     zoneId = favId,
                     epochMillis = converterEpoch,
                     is24Hour = prefs.is24Hour,
-                    usePersianDigits = prefs.usePersianDigits
+                    usePersianDigits = prefs.usePersianDigits,
+                    language = lang
                 )
                 FavoriteZoneState(
                     snapshot = snap,
                     isPrimary = false,
-                    diffFromPrimaryFa = TimeZoneEngine.formatDifferenceFa(
+                    diffFromPrimary = TimeZoneEngine.formatDifference(
                         targetZoneId = favId,
                         referenceZoneId = prefs.selectedZoneId,
                         epochMillis = converterEpoch,
-                        usePersianDigits = prefs.usePersianDigits
+                        usePersianDigits = prefs.usePersianDigits,
+                        language = lang
                     ),
-                    relativeDayFa = TimeZoneEngine.relativeDayLabelFa(
+                    relativeDay = TimeZoneEngine.relativeDayLabel(
                         target = snap,
-                        reference = converterPrimary
+                        reference = converterPrimary,
+                        language = lang
                     )
                 )
             }
 
         val pomodoroUi = buildPomodoroUiState(
             raw = pomodoroRaw,
+            zoneId = prefs.selectedZoneId,
             nowMillis = nowMillis,
-            usePersianDigits = prefs.usePersianDigits
+            usePersianDigits = prefs.usePersianDigits,
+            language = lang
         )
 
         ZoneClockUiState(
             activeTab = controls.activeTab,
             preferences = prefs,
+            strings = strings,
             primarySnapshot = primarySnapshot,
             deviceSnapshot = deviceSnapshot,
-            diffFromDeviceFa = diffFromDeviceFa,
-            relativeDayFromDeviceFa = relativeDayFromDeviceFa,
+            diffFromDevice = diffFromDevice,
+            isSameAsDeviceOffset = isSameAsDeviceOffset,
+            relativeDayFromDevice = relativeDayFromDevice,
             favoriteZones = favoriteCards,
             searchQuery = controls.searchQuery,
             selectedRegion = controls.selectedRegion,
@@ -275,15 +318,17 @@ class ZoneClockViewModel(application: Application) : AndroidViewModel(applicatio
             converterPrimarySnapshot = converterPrimary,
             converterFavoriteZones = converterFavorites,
             converterDeviceSnapshot = converterDevice,
-            converterDeviceDiffFa = TimeZoneEngine.formatDifferenceFa(
+            converterDeviceDiff = TimeZoneEngine.formatDifference(
                 targetZoneId = deviceZoneId,
                 referenceZoneId = prefs.selectedZoneId,
                 epochMillis = converterEpoch,
-                usePersianDigits = prefs.usePersianDigits
+                usePersianDigits = prefs.usePersianDigits,
+                language = lang
             ),
-            converterDeviceRelativeDayFa = TimeZoneEngine.relativeDayLabelFa(
+            converterDeviceRelativeDay = TimeZoneEngine.relativeDayLabel(
                 target = converterDevice,
-                reference = converterPrimary
+                reference = converterPrimary,
+                language = lang
             ),
             pomodoro = pomodoroUi
         )
@@ -295,21 +340,44 @@ class ZoneClockViewModel(application: Application) : AndroidViewModel(applicatio
 
     private fun buildPomodoroUiState(
         raw: PomodoroState,
+        zoneId: String,
         nowMillis: Long,
-        usePersianDigits: Boolean
+        usePersianDigits: Boolean,
+        language: AppLanguage
     ): PomodoroUiState {
         val remaining = raw.remainingMillis(nowMillis)
+        val stats = PomodoroRepository.computeStudyStats(
+            sessions = raw.sessions,
+            zoneId = zoneId,
+            nowEpochMillis = nowMillis,
+            language = language
+        )
+        val effectivePersianDigits = usePersianDigits && language == AppLanguage.FA
+        val statPersianDigits = language == AppLanguage.FA
         return PomodoroUiState(
             isRunning = raw.isRunning,
             durationMinutes = raw.durationMinutes,
-            totalStudyMinutes = raw.totalStudyMinutes,
-            countdownText = PomodoroRepository.formatCountdown(remaining, usePersianDigits),
-            totalStudyFormattedFa = PomodoroRepository.formatStudyDurationFa(
-                totalMinutes = raw.totalStudyMinutes,
-                usePersianDigits = true
-            ),
+            todayMinutes = stats.todayMinutes,
+            todaySessions = stats.todaySessions,
+            weeklyMinutes = stats.weeklyMinutes,
+            weeklySessions = stats.weeklySessions,
+            monthlyMinutes = stats.monthlyMinutes,
+            monthlySessions = stats.monthlySessions,
+            todayFormatted = PomodoroRepository.formatStudyDuration(stats.todayMinutes, language, statPersianDigits),
+            weeklyFormatted = PomodoroRepository.formatStudyDuration(stats.weeklyMinutes, language, statPersianDigits),
+            monthlyFormatted = PomodoroRepository.formatStudyDuration(stats.monthlyMinutes, language, statPersianDigits),
+            last7Days = stats.last7Days,
+            countdownText = PomodoroRepository.formatCountdown(remaining, effectivePersianDigits),
             progress = raw.progressFraction(nowMillis)
         )
+    }
+
+    fun setLanguage(language: AppLanguage) {
+        viewModelScope.launch {
+            repository.setLanguage(language)
+            ZoneClockWidgetProvider.updateAllWidgets(appContext)
+            StatusBarClockService.refreshIfEnabled(appContext)
+        }
     }
 
     fun togglePomodoroTimer() {
@@ -324,8 +392,12 @@ class ZoneClockViewModel(application: Application) : AndroidViewModel(applicatio
         PomodoroSoundPlayer.playCompletionMelody(appContext)
     }
 
-    fun resetPomodoroTotalStudy() {
-        PomodoroController.resetTotalStudyMinutes(appContext)
+    fun resetTodayPomodoroStudy() {
+        PomodoroController.resetTodayStudy(appContext)
+    }
+
+    fun clearAllPomodoroHistory() {
+        PomodoroController.clearAllStudyHistory(appContext)
     }
 
     fun selectTab(tab: ClockTab) {
@@ -348,6 +420,7 @@ class ZoneClockViewModel(application: Application) : AndroidViewModel(applicatio
         viewModelScope.launch {
             repository.selectPrimaryZone(zoneId)
             ZoneClockWidgetProvider.updateAllWidgets(appContext)
+            PomodoroController.scheduleNextMidnightWidgetRefresh(appContext)
             StatusBarClockService.refreshIfEnabled(appContext)
             if (navigateToClock) {
                 activeTabFlow.value = ClockTab.CLOCK

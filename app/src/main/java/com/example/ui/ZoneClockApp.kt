@@ -48,12 +48,12 @@ import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.platform.LocalLayoutDirection
 import androidx.compose.ui.platform.testTag
-import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.LayoutDirection
 import androidx.compose.ui.unit.dp
 import androidx.core.content.ContextCompat
 import androidx.lifecycle.compose.collectAsStateWithLifecycle
-import com.example.R
+import com.example.data.AppLanguage
+import com.example.data.AppStrings
 import com.example.ui.theme.DeepSlateSurface
 import com.example.ui.theme.MidnightCanvas
 import com.example.ui.theme.SolarGold
@@ -64,7 +64,7 @@ import kotlinx.coroutines.launch
 
 private data class NavDestination(
     val tab: ClockTab,
-    val labelRes: Int,
+    val labelOf: (AppStrings) -> String,
     val selectedIcon: ImageVector,
     val unselectedIcon: ImageVector,
     val testTag: String
@@ -73,21 +73,21 @@ private data class NavDestination(
 private val navDestinations = listOf(
     NavDestination(
         tab = ClockTab.CLOCK,
-        labelRes = R.string.nav_clock,
+        labelOf = { it.navClock },
         selectedIcon = Icons.Filled.Schedule,
         unselectedIcon = Icons.Outlined.Schedule,
         testTag = "nav_tab_clock"
     ),
     NavDestination(
         tab = ClockTab.ZONES,
-        labelRes = R.string.nav_zones,
+        labelOf = { it.navZones },
         selectedIcon = Icons.Filled.Public,
         unselectedIcon = Icons.Outlined.Public,
         testTag = "nav_tab_zones"
     ),
     NavDestination(
         tab = ClockTab.CONVERTER,
-        labelRes = R.string.nav_converter,
+        labelOf = { it.navConverter },
         selectedIcon = Icons.Filled.SwapHoriz,
         unselectedIcon = Icons.Outlined.SwapHoriz,
         testTag = "nav_tab_converter"
@@ -101,9 +101,9 @@ fun ZoneClockApp(viewModel: ZoneClockViewModel) {
     val snackbarHostState = remember { SnackbarHostState() }
     val scope = rememberCoroutineScope()
 
-    val widgetAddedMsg = stringResource(R.string.widget_added_toast)
-    val widgetManualHint = stringResource(R.string.widget_manual_hint)
-    val statusBarPermNeededMsg = stringResource(R.string.status_bar_clock_permission_needed)
+    val strings = uiState.strings
+    val lang = uiState.preferences.language
+    val layoutDirection = if (lang == AppLanguage.EN) LayoutDirection.Ltr else LayoutDirection.Rtl
 
     val notificationPermissionLauncher = rememberLauncherForActivityResult(
         contract = ActivityResultContracts.RequestPermission(),
@@ -117,7 +117,7 @@ fun ZoneClockApp(viewModel: ZoneClockViewModel) {
                 viewModel.setShowStatusBarClock(true)
                 scope.launch {
                     snackbarHostState.showSnackbar(
-                        message = "ساعت ${uiState.primarySnapshot.item.cityFa} در نوار بالای گوشی ثابت شد",
+                        message = strings.statusBarClockPinnedToast(uiState.primarySnapshot.item.cityName(lang)),
                         duration = SnackbarDuration.Short
                     )
                 }
@@ -125,7 +125,7 @@ fun ZoneClockApp(viewModel: ZoneClockViewModel) {
                 viewModel.setShowStatusBarClock(false)
                 scope.launch {
                     snackbarHostState.showSnackbar(
-                        message = statusBarPermNeededMsg,
+                        message = strings.statusBarClockPermissionNeeded,
                         duration = SnackbarDuration.Long
                     )
                 }
@@ -147,7 +147,7 @@ fun ZoneClockApp(viewModel: ZoneClockViewModel) {
             viewModel.setShowStatusBarClock(true)
             scope.launch {
                 snackbarHostState.showSnackbar(
-                    message = "ساعت ${uiState.primarySnapshot.item.cityFa} در نوار بالای گوشی ثابت شد",
+                    message = strings.statusBarClockPinnedToast(uiState.primarySnapshot.item.cityName(lang)),
                     duration = SnackbarDuration.Short
                 )
             }
@@ -180,7 +180,7 @@ fun ZoneClockApp(viewModel: ZoneClockViewModel) {
         val dispatched = ZoneClockWidgetProvider.requestPinWidget(context)
         scope.launch {
             snackbarHostState.showSnackbar(
-                message = if (dispatched) widgetAddedMsg else widgetManualHint,
+                message = if (dispatched) strings.widgetAddedToast else strings.widgetManualHint,
                 duration = SnackbarDuration.Long
             )
         }
@@ -191,7 +191,7 @@ fun ZoneClockApp(viewModel: ZoneClockViewModel) {
         viewModel.selectTab(ClockTab.CLOCK)
     }
 
-    CompositionLocalProvider(LocalLayoutDirection provides LayoutDirection.Rtl) {
+    CompositionLocalProvider(LocalLayoutDirection provides layoutDirection) {
         BoxWithConstraints(
             modifier = Modifier
                 .fillMaxSize()
@@ -218,18 +218,19 @@ fun ZoneClockApp(viewModel: ZoneClockViewModel) {
                         ) {
                             navDestinations.forEach { dest ->
                                 val selected = uiState.activeTab == dest.tab
+                                val label = dest.labelOf(strings)
                                 NavigationBarItem(
                                     selected = selected,
                                     onClick = { viewModel.selectTab(dest.tab) },
                                     icon = {
                                         Icon(
                                             imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                            contentDescription = stringResource(dest.labelRes)
+                                            contentDescription = label
                                         )
                                     },
                                     label = {
                                         Text(
-                                            text = stringResource(dest.labelRes),
+                                            text = label,
                                             style = MaterialTheme.typography.labelMedium
                                         )
                                     },
@@ -259,18 +260,19 @@ fun ZoneClockApp(viewModel: ZoneClockViewModel) {
                         ) {
                             navDestinations.forEach { dest ->
                                 val selected = uiState.activeTab == dest.tab
+                                val label = dest.labelOf(strings)
                                 NavigationRailItem(
                                     selected = selected,
                                     onClick = { viewModel.selectTab(dest.tab) },
                                     icon = {
                                         Icon(
                                             imageVector = if (selected) dest.selectedIcon else dest.unselectedIcon,
-                                            contentDescription = stringResource(dest.labelRes)
+                                            contentDescription = label
                                         )
                                     },
                                     label = {
                                         Text(
-                                            text = stringResource(dest.labelRes),
+                                            text = label,
                                             style = MaterialTheme.typography.labelMedium
                                         )
                                     },
@@ -291,6 +293,7 @@ fun ZoneClockApp(viewModel: ZoneClockViewModel) {
                         when (uiState.activeTab) {
                             ClockTab.CLOCK -> ClockHomeScreen(
                                 uiState = uiState,
+                                onToggleLanguage = viewModel::setLanguage,
                                 onOpenZonesPicker = viewModel::openZonesPicker,
                                 onSelectFavoriteAsPrimary = { zoneId ->
                                     viewModel.selectPrimaryZone(zoneId, navigateToClock = false)
@@ -301,7 +304,8 @@ fun ZoneClockApp(viewModel: ZoneClockViewModel) {
                                 onTogglePomodoroTimer = handleTogglePomodoro,
                                 onPomodoroDurationChange = viewModel::setPomodoroDuration,
                                 onTestPomodoroSound = viewModel::testPomodoroSound,
-                                onResetPomodoroTotal = viewModel::resetPomodoroTotalStudy,
+                                onResetTodayPomodoro = viewModel::resetTodayPomodoroStudy,
+                                onClearAllPomodoroHistory = viewModel::clearAllPomodoroHistory,
                                 onToggleStatusBarClock = handleToggleStatusBarClock
                             )
 
@@ -328,7 +332,9 @@ fun ZoneClockApp(viewModel: ZoneClockViewModel) {
             if (uiState.isSettingsOpen) {
                 SettingsBottomSheet(
                     preferences = uiState.preferences,
+                    strings = strings,
                     onDismiss = { viewModel.setSettingsOpen(false) },
+                    onLanguageChange = viewModel::setLanguage,
                     on24HourChange = viewModel::set24Hour,
                     onShowSecondsChange = viewModel::setShowSeconds,
                     onShowAnalogChange = viewModel::setShowAnalogClock,

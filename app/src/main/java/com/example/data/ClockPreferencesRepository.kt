@@ -22,7 +22,8 @@ data class ClockPreferences(
     val showAnalogClock: Boolean = true,
     val showShamsiDate: Boolean = true,
     val usePersianDigits: Boolean = false,
-    val showStatusBarClock: Boolean = false
+    val showStatusBarClock: Boolean = false,
+    val language: AppLanguage = AppLanguage.FA
 ) {
     companion object {
         const val DEFAULT_PRIMARY_ZONE = "Australia/Sydney"
@@ -52,6 +53,7 @@ class ClockPreferencesRepository(private val context: Context) {
         val SHOW_SHAMSI_DATE = booleanPreferencesKey("show_shamsi_date")
         val USE_PERSIAN_DIGITS = booleanPreferencesKey("use_persian_digits")
         val SHOW_STATUS_BAR_CLOCK = booleanPreferencesKey("show_status_bar_clock")
+        val APP_LANGUAGE = stringPreferencesKey("app_language")
     }
 
     val preferencesFlow: Flow<ClockPreferences> = context.clockDataStore.data.map { prefs ->
@@ -70,7 +72,8 @@ class ClockPreferencesRepository(private val context: Context) {
             showAnalogClock = prefs[Keys.SHOW_ANALOG_CLOCK] ?: true,
             showShamsiDate = prefs[Keys.SHOW_SHAMSI_DATE] ?: true,
             usePersianDigits = prefs[Keys.USE_PERSIAN_DIGITS] ?: false,
-            showStatusBarClock = prefs[Keys.SHOW_STATUS_BAR_CLOCK] ?: false
+            showStatusBarClock = prefs[Keys.SHOW_STATUS_BAR_CLOCK] ?: false,
+            language = AppLanguage.fromCode(prefs[Keys.APP_LANGUAGE])
         )
     }
 
@@ -143,6 +146,11 @@ class ClockPreferencesRepository(private val context: Context) {
         syncWidgetMirror(showStatusBarClock = enabled)
     }
 
+    suspend fun setLanguage(language: AppLanguage) {
+        context.clockDataStore.edit { it[Keys.APP_LANGUAGE] = language.code }
+        syncWidgetMirror(language = language)
+    }
+
     private fun parseFavorites(raw: String?): List<String> {
         if (raw == null) return ClockPreferences.DEFAULT_FAVORITE_ZONES
         return raw.split(DELIMITER).filter { it.isNotBlank() }.distinct()
@@ -153,7 +161,8 @@ class ClockPreferencesRepository(private val context: Context) {
         is24Hour: Boolean? = null,
         showShamsiDate: Boolean? = null,
         usePersianDigits: Boolean? = null,
-        showStatusBarClock: Boolean? = null
+        showStatusBarClock: Boolean? = null,
+        language: AppLanguage? = null
     ) {
         val sp = context.getSharedPreferences(WIDGET_PREFS_NAME, Context.MODE_PRIVATE)
         val editor = sp.edit()
@@ -162,6 +171,7 @@ class ClockPreferencesRepository(private val context: Context) {
         showShamsiDate?.let { editor.putBoolean(KEY_WIDGET_SHAMSI, it) }
         usePersianDigits?.let { editor.putBoolean(KEY_WIDGET_PERSIAN_DIGITS, it) }
         showStatusBarClock?.let { editor.putBoolean(KEY_STATUS_BAR_ENABLED, it) }
+        language?.let { editor.putString(KEY_WIDGET_LANGUAGE, it.code) }
         editor.apply()
     }
 
@@ -173,6 +183,7 @@ class ClockPreferencesRepository(private val context: Context) {
         const val KEY_WIDGET_SHAMSI = "widget_show_shamsi"
         const val KEY_WIDGET_PERSIAN_DIGITS = "widget_persian_digits"
         const val KEY_STATUS_BAR_ENABLED = "status_bar_clock_enabled"
+        const val KEY_WIDGET_LANGUAGE = "widget_language"
 
         fun isStatusBarClockEnabled(context: Context): Boolean {
             val sp = context.getSharedPreferences(WIDGET_PREFS_NAME, Context.MODE_PRIVATE)
@@ -186,7 +197,8 @@ class ClockPreferencesRepository(private val context: Context) {
                     ?: ClockPreferences.DEFAULT_PRIMARY_ZONE,
                 is24Hour = sp.getBoolean(KEY_WIDGET_24H, true),
                 showShamsiDate = sp.getBoolean(KEY_WIDGET_SHAMSI, true),
-                usePersianDigits = sp.getBoolean(KEY_WIDGET_PERSIAN_DIGITS, false)
+                usePersianDigits = sp.getBoolean(KEY_WIDGET_PERSIAN_DIGITS, false),
+                language = AppLanguage.fromCode(sp.getString(KEY_WIDGET_LANGUAGE, AppLanguage.FA.code))
             )
         }
     }
@@ -196,5 +208,6 @@ data class WidgetClockConfig(
     val zoneId: String,
     val is24Hour: Boolean,
     val showShamsiDate: Boolean,
-    val usePersianDigits: Boolean
+    val usePersianDigits: Boolean,
+    val language: AppLanguage = AppLanguage.FA
 )

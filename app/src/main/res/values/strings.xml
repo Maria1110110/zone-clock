@@ -1,7 +1,7 @@
 <resources>
-    <string name="app_name">ساعت جهانی</string>
-    <string name="widget_name">ساعت تایم‌زون زنده</string>
-    <string name="widget_description">نمایش زنده ساعت و تاریخ تایم‌زون انتخابی شما، کاملاً مستقل از ساعت گوشی</string>
+    <string name="app_name">Open Timezone</string>
+    <string name="widget_name">Open Timezone</string>
+    <string name="widget_description">نمایش زنده ساعت تایم‌زون انتخابی و تایمر مطالعه گوجه روی صفحه اصلی</string>
     <string name="widget_independent_badge">مستقل از گوشی</string>
     <string name="widget_tap_to_change">تغییر تایم‌زون</string>
 
@@ -75,4 +75,10 @@
     <string name="status_bar_clock_desc">نمایش همیشگی ساعت تایم‌زون انتخابی در نوار وضعیت بالای صفحه</string>
     <string name="status_bar_clock_turn_off">خاموش کردن</string>
     <string name="status_bar_clock_permission_needed">برای نمایش ساعت در نوار بالای گوشی، اجازه اعلان (Notification) را تایید کنید.</string>
+    <string name="pomodoro_stat_today">امروز (۲۴ ساعت)</string>
+    <string name="pomodoro_stat_weekly">جمع هفتگی</string>
+    <string name="pomodoro_stat_monthly">جمع ماهانه</string>
+    <string name="pomodoro_weekly_chart_title">نمودار مطالعه ۷ روز اخیر</string>
+    <string name="pomodoro_reset_today">صفر کردن امروز</string>
+    <string name="pomodoro_clear_all">پاک کردن کل آمار</string>
 </resources>

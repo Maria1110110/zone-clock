@@ -2,13 +2,18 @@ package com.example.data
 
 import java.util.TimeZone
 
-enum class WorldRegion(val titleFa: String) {
-    ALL("همه"),
-    OCEANIA("استرالیا و اقیانوسیه"),
-    ASIA("آسیا و خاورمیانه"),
-    EUROPE("اروپا"),
-    AMERICAS("آمریکا"),
-    AFRICA("آفریقا")
+enum class WorldRegion(val titleFa: String, val titleEn: String) {
+    ALL("همه", "All"),
+    OCEANIA("استرالیا و اقیانوسیه", "Australia & Oceania"),
+    ASIA("آسیا و خاورمیانه", "Asia & Middle East"),
+    EUROPE("اروپا", "Europe"),
+    AMERICAS("آمریکا", "Americas"),
+    AFRICA("آفریقا", "Africa");
+
+    fun title(language: AppLanguage): String = when (language) {
+        AppLanguage.FA -> titleFa
+        AppLanguage.EN -> titleEn
+    }
 }
 
 data class TimeZoneItem(
@@ -21,6 +26,26 @@ data class TimeZoneItem(
 ) {
     val displayTitleFa: String
         get() = if (countryFa.isNotBlank()) "$cityFa، $countryFa" else cityFa
+
+    val countryEn: String
+        get() = TimeZoneCatalog.countryFaToEn(countryFa, zoneId)
+
+    val displayTitleEn: String
+        get() = if (countryEn.isNotBlank() && !countryEn.equals(cityEn, ignoreCase = true)) {
+            "$cityEn, $countryEn"
+        } else {
+            cityEn
+        }
+
+    fun cityName(language: AppLanguage): String = when (language) {
+        AppLanguage.FA -> cityFa
+        AppLanguage.EN -> cityEn
+    }
+
+    fun displayTitle(language: AppLanguage): String = when (language) {
+        AppLanguage.FA -> displayTitleFa
+        AppLanguage.EN -> displayTitleEn
+    }
 }
 
 object TimeZoneCatalog {
@@ -213,5 +238,81 @@ object TimeZoneCatalog {
         "America" -> WorldRegion.AMERICAS
         "Africa" -> WorldRegion.AFRICA
         else -> null
+    }
+
+    private val countryEnMap = mapOf(
+        "استرالیا" to "Australia",
+        "نیوزیلند" to "New Zealand",
+        "فیجی" to "Fiji",
+        "هاوایی، آمریکا" to "Hawaii, USA",
+        "ایران" to "Iran",
+        "امارات" to "UAE",
+        "ترکیه" to "Turkey",
+        "عربستان" to "Saudi Arabia",
+        "قطر" to "Qatar",
+        "کویت" to "Kuwait",
+        "عمان" to "Oman",
+        "عراق" to "Iraq",
+        "آذربایجان" to "Azerbaijan",
+        "ارمنستان" to "Armenia",
+        "گرجستان" to "Georgia",
+        "افغانستان" to "Afghanistan",
+        "پاکستان" to "Pakistan",
+        "هند" to "India",
+        "تایلند" to "Thailand",
+        "سنگاپور" to "Singapore",
+        "مالزی" to "Malaysia",
+        "اندونزی" to "Indonesia",
+        "چین" to "China",
+        "هنگ‌کنگ" to "Hong Kong",
+        "تایوان" to "Taiwan",
+        "کره جنوبی" to "South Korea",
+        "ژاپن" to "Japan",
+        "فیلیپین" to "Philippines",
+        "ویتنام" to "Vietnam",
+        "بریتانیا" to "UK",
+        "فرانسه" to "France",
+        "آلمان" to "Germany",
+        "هلند" to "Netherlands",
+        "بلژیک" to "Belgium",
+        "سوئیس" to "Switzerland",
+        "اتریش" to "Austria",
+        "ایتالیا" to "Italy",
+        "اسپانیا" to "Spain",
+        "پرتغال" to "Portugal",
+        "ایرلند" to "Ireland",
+        "سوئد" to "Sweden",
+        "نروژ" to "Norway",
+        "دانمارک" to "Denmark",
+        "فنلاند" to "Finland",
+        "لهستان" to "Poland",
+        "جمهوری چک" to "Czechia",
+        "مجارستان" to "Hungary",
+        "یونان" to "Greece",
+        "روسیه" to "Russia",
+        "اوکراین" to "Ukraine",
+        "آمریکا" to "USA",
+        "آلاسکا، آمریکا" to "Alaska, USA",
+        "کانادا" to "Canada",
+        "مکزیک" to "Mexico",
+        "برزیل" to "Brazil",
+        "آرژانتین" to "Argentina",
+        "شیلی" to "Chile",
+        "کلمبیا" to "Colombia",
+        "پرو" to "Peru",
+        "مصر" to "Egypt",
+        "آفریقای جنوبی" to "South Africa",
+        "مراکش" to "Morocco",
+        "کنیا" to "Kenya",
+        "نیجریه" to "Nigeria",
+        "الجزایر" to "Algeria",
+        "تونس" to "Tunisia",
+        "UTC" to "UTC"
+    )
+
+    fun countryFaToEn(countryFa: String, zoneId: String): String {
+        countryEnMap[countryFa]?.let { return it }
+        val prefix = zoneId.substringBefore("/", "")
+        return if (prefix.isNotBlank() && prefix != zoneId) prefix else ""
     }
 }

@@ -20,6 +20,8 @@ import androidx.core.content.ContextCompat
 import androidx.core.graphics.drawable.IconCompat
 import com.example.MainActivity
 import com.example.R
+import com.example.data.AppLanguage
+import com.example.data.AppStringsProvider
 import com.example.data.ClockPreferencesRepository
 import com.example.data.TimeZoneEngine
 import kotlinx.coroutines.CoroutineScope
@@ -125,12 +127,14 @@ class StatusBarClockService : Service() {
 
     private fun buildClockNotification(): Notification {
         val config = ClockPreferencesRepository.readWidgetSnapshot(applicationContext)
+        val strings = AppStringsProvider.forLanguage(config.language)
         val now = System.currentTimeMillis()
         val snapshot = TimeZoneEngine.snapshotForZone(
             zoneId = config.zoneId,
             epochMillis = now,
             is24Hour = config.is24Hour,
-            usePersianDigits = config.usePersianDigits
+            usePersianDigits = config.usePersianDigits,
+            language = config.language
         )
 
         val displayHour = if (config.is24Hour) snapshot.hour24 else snapshot.hour12
@@ -157,16 +161,20 @@ class StatusBarClockService : Service() {
             PendingIntent.FLAG_UPDATE_CURRENT or PendingIntent.FLAG_IMMUTABLE
         )
 
-        val timeSuffix = if (config.is24Hour) "" else " ${snapshot.amPmFa}"
-        val title = "${snapshot.item.displayTitleFa}  •  ${snapshot.timeText}$timeSuffix"
-        val datePart = if (config.showShamsiDate) snapshot.shamsiDateFa else snapshot.gregorianDateFa
+        val timeSuffix = if (config.is24Hour) "" else " ${snapshot.amPmLabel}"
+        val title = "${snapshot.item.displayTitle(config.language)}  •  ${snapshot.timeText}$timeSuffix"
+        val datePart = if (config.language == AppLanguage.FA && config.showShamsiDate) {
+            snapshot.shamsiDateFa
+        } else {
+            snapshot.gregorianDateText
+        }
         val contentText = "$datePart  (${snapshot.utcOffsetText})"
 
         return NotificationCompat.Builder(this, CHANNEL_ID)
             .setSmallIcon(smallIconCompat)
             .setContentTitle(title)
             .setContentText(contentText)
-            .setSubText(getString(R.string.independent_badge))
+            .setSubText(strings.independentBadge)
             .setOngoing(true)
             .setSilent(true)
             .setOnlyAlertOnce(true)
@@ -177,7 +185,7 @@ class StatusBarClockService : Service() {
             .setContentIntent(openPendingIntent)
             .addAction(
                 0,
-                getString(R.string.status_bar_clock_turn_off),
+                strings.statusBarClockTurnOff,
                 stopPendingIntent
             )
             .build()
